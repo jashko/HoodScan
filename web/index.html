@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HoodScan — every new token on Robinhood Chain, checked in seconds</title>
+<meta name="description" content="Realtime screener & antirug for Robinhood Chain. Honeypot simulation, LP-lock checks, deployer history, holder concentration and fake stock-token detection for every new launch.">
+<meta property="og:title" content="HoodScan — Robinhood Chain screener & antirug">
+<meta property="og:description" content="Every new token on Robinhood Chain, checked in seconds. Honeypot sim, LP locks, fake stock-token detection, live momentum.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23060707'/%3E%3Cpath d='M46 12c-9 1-17 5-22 12-4 5-6 12-6 20l4-2c6-3 12-4 16-9 5-6 7-13 8-21z' fill='%2300c805'/%3E%3Cpath d='M18 46c8-2 14-5 19-10' stroke='%2300c805' stroke-width='3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#060707; --panel:#0e1011; --panel2:#131617; --line:#1e2324; --line2:#2a3132;
+    --text:#f4f7f5; --dim:#9aa5a1; --dimmer:#5c6768;
+    --green:#00c805; --green-soft:rgba(0,200,5,.12); --green-glow:rgba(0,200,5,.35);
+    --red:#ff5000; --red-soft:rgba(255,80,0,.12);
+    --yellow:#ffd166; --yellow-soft:rgba(255,209,102,.1);
+    --scam:#ff2d55; --scam-soft:rgba(255,45,85,.14);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  a{color:var(--green);text-decoration:none}
+  a:hover{opacity:.85}
+  ::selection{background:var(--green);color:#000}
+  button{font-family:inherit}
+
+  nav{display:flex;align-items:center;gap:12px;padding:16px 28px;position:sticky;top:0;z-index:20;
+    background:linear-gradient(180deg,rgba(6,7,7,.97),rgba(6,7,7,.88));
+    backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:18px;letter-spacing:-.3px;color:var(--text)}
+  .logo:hover{opacity:1;text-decoration:none}
+  .logo .feather{filter:drop-shadow(0 0 6px var(--green-glow))}
+  .logo b{color:var(--green)}
+  .navlinks{margin-left:auto;display:flex;gap:22px;font-size:13px;font-weight:500;align-items:center}
+  .navlinks a{color:var(--dim)}
+  .navlinks a:hover{color:var(--text);opacity:1}
+  .cta{background:var(--green);color:#031403!important;font-weight:800;padding:9px 18px;border-radius:999px;
+    box-shadow:0 0 18px var(--green-glow);transition:transform .12s;border:none;cursor:pointer;font-size:13px}
+  .cta:hover{transform:translateY(-1px);opacity:1}
+
+  .hero{position:relative;max-width:1220px;margin:0 auto;padding:56px 28px 22px;overflow:hidden}
+  .hero h1{font-size:clamp(30px,5vw,50px);line-height:1.06;margin:0 0 16px;font-weight:900;letter-spacing:-1.5px}
+  .hero h1 em{font-style:normal;color:var(--green);text-shadow:0 0 24px var(--green-glow)}
+  .hero p.sub{color:var(--dim);max-width:560px;margin:0 0 24px;font-size:15px}
+  .hero p.sub b{color:var(--text)}
+  .herobtns{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
+  .btn2{border:1px solid var(--line2);background:transparent;color:var(--text);padding:9px 18px;border-radius:999px;font-weight:700;cursor:pointer;font-size:13px}
+  .btn2:hover{border-color:var(--green)}
+  .checkbox-row{display:flex;gap:8px;margin-top:6px;max-width:560px}
+  .checkinput{flex:1;background:var(--panel);border:1px solid var(--line2);color:var(--text);border-radius:999px;
+    padding:11px 18px;font-size:13px;outline:none;font-family:ui-monospace,Menlo,monospace}
+  .checkinput:focus{border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+
+  .chart{position:absolute;right:-40px;top:26px;width:540px;max-width:56vw;opacity:.9;pointer-events:none}
+  .chart .line{fill:none;stroke:var(--green);stroke-width:3;stroke-linecap:round;
+    filter:drop-shadow(0 0 8px var(--green-glow));stroke-dasharray:1200;stroke-dashoffset:1200;
+    animation:draw 2.2s .3s ease-out forwards}
+  .chart .area{fill:url(#g);opacity:0;animation:fadein 1s 1.6s forwards}
+  .chart .tip{opacity:0;animation:fadein .5s 2.2s forwards}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  @keyframes fadein{to{opacity:1}}
+  .pulse{animation:pulsedot 2s 2.4s infinite}
+  @keyframes pulsedot{0%,100%{opacity:1}50%{opacity:.35}}
+
+  .statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:26px 0 0}
+  .stat{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);
+    border-radius:18px;padding:15px 17px;transition:transform .15s,border-color .15s}
+  .stat:hover{transform:translateY(-2px);border-color:var(--line2)}
+  .stat .v{font-size:25px;font-weight:900;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+  .stat .l{color:var(--dim);font-size:12px;margin-top:3px}
+  .stat.ok .v{color:var(--green)} .stat.red .v{color:var(--red)} .stat.scam .v{color:var(--scam)}
+
+  .toolbar{max-width:1220px;margin:24px auto 0;padding:0 28px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:12px;
+    padding:10px 12px;font-size:13px;outline:none;font-family:inherit;transition:border-color .15s,box-shadow .15s}
+  input:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+  #q{min-width:220px}
+  .chip{border:1px solid var(--line2);background:var(--panel);color:var(--dim);border-radius:999px;
+    padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer}
+  .chip.on{border-color:var(--green);color:var(--green);background:var(--green-soft)}
+  .iconbtn{border:1px solid var(--line2);background:var(--panel);color:var(--dim);border-radius:12px;
+    padding:9px 12px;cursor:pointer;font-size:14px}
+  .iconbtn.on{color:var(--green);border-color:var(--green)}
+  .live{margin-left:auto;color:var(--dim);font-size:12px;display:flex;align-items:center;gap:7px;font-weight:500}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green-glow);animation:pulsedot 1.6s infinite}
+  .dot.err{background:var(--red);box-shadow:none;animation:none}
+
+  .demobanner{max-width:1220px;margin:14px auto 0;padding:0 28px;display:none}
+  .demobanner .inner{background:var(--yellow-soft);border:1px solid rgba(255,209,102,.35);color:var(--yellow);
+    border-radius:12px;padding:10px 16px;font-size:13px;font-weight:600}
+
+  main{max-width:1220px;margin:14px auto;padding:0 28px 10px}
+  .tablewrap{border:1px solid var(--line);border-radius:20px;overflow:auto;background:var(--panel);
+    box-shadow:0 20px 60px rgba(0,0,0,.45)}
+  table{width:100%;border-collapse:collapse;min-width:1020px}
+  th{color:var(--dim);text-align:left;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.7px;
+    padding:12px 12px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;
+    background:var(--panel);z-index:1}
+  th.sortable{cursor:pointer;user-select:none}
+  th.sortable:hover{color:var(--text)}
+  th .arrow{color:var(--green);font-size:10px}
+  td{padding:13px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  tbody tr{transition:background .12s;cursor:pointer}
+  tbody tr:hover{background:var(--panel2)}
+  .star{background:none;border:none;color:var(--dimmer);font-size:16px;cursor:pointer;padding:2px 4px}
+  .star.on{color:var(--yellow)}
+  .tk{display:flex;gap:11px;align-items:center}
+  .avatar{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-weight:900;font-size:12px;color:#031403;background:linear-gradient(135deg,var(--green),#7dffa0)}
+  .avatar.r{background:linear-gradient(135deg,var(--red),#ff9b6a);color:#1c0800}
+  .avatar.s{background:linear-gradient(135deg,var(--scam),#ff7a9c);color:#2b000c}
+  .avatar.y{background:linear-gradient(135deg,var(--yellow),#ffe7ae);color:#251a00}
+  .avatar.n{background:linear-gradient(135deg,#2b3335,#3d4749);color:var(--dim)}
+  .sym{font-weight:800;font-size:14px;letter-spacing:-.2px}
+  .name{color:var(--dim);font-size:11.5px;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .badge{display:inline-flex;align-items:center;padding:3px 11px;border-radius:999px;font-size:11.5px;font-weight:900;letter-spacing:.4px}
+  .badge.GREEN{background:var(--green-soft);color:var(--green);box-shadow:inset 0 0 0 1px rgba(0,200,5,.25)}
+  .badge.YELLOW{background:var(--yellow-soft);color:var(--yellow);box-shadow:inset 0 0 0 1px rgba(255,209,102,.25)}
+  .badge.RED{background:var(--red-soft);color:var(--red);box-shadow:inset 0 0 0 1px rgba(255,80,0,.25)}
+  .badge.SCAM{background:var(--scam-soft);color:var(--scam);box-shadow:inset 0 0 0 1px rgba(255,45,85,.3)}
+  .badge.NA{background:#181d1e;color:var(--dim)}
+  .score{font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .score small{color:var(--dim);font-weight:500}
+  .scorebar{width:56px;height:4px;border-radius:4px;background:#1c2223;margin-top:5px;overflow:hidden}
+  .scorebar i{display:block;height:100%;border-radius:4px}
+  .num{white-space:nowrap;font-variant-numeric:tabular-nums}
+  .num small{color:var(--dim)}
+  .bs b{color:var(--green)} .bs i{color:var(--red);font-style:normal}
+  .up{color:var(--green);font-weight:700} .down{color:var(--red);font-weight:700}
+  .newrow{animation:flash 2.4s ease-out}
+  @keyframes flash{0%{background:var(--green-soft)}100%{background:transparent}}
+  .empty{color:var(--dim);text-align:center;padding:70px 0}
+  .empty b{color:var(--text);font-size:15px}
+
+  /* drawer */
+  #overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;display:none}
+  #drawer{position:fixed;top:0;right:-480px;width:460px;max-width:94vw;height:100vh;z-index:50;
+    background:var(--panel);border-left:1px solid var(--line2);transition:right .22s ease;overflow-y:auto;padding:22px}
+  #drawer.open{right:0}
+  #overlay.open{display:block}
+  .dclose{position:absolute;top:14px;right:14px;background:none;border:1px solid var(--line2);color:var(--dim);
+    border-radius:10px;width:32px;height:32px;cursor:pointer;font-size:15px}
+  .dhead{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+  .dhead .avatar{width:46px;height:46px;font-size:15px}
+  .dsym{font-size:20px;font-weight:900;letter-spacing:-.4px}
+  .dname{color:var(--dim);font-size:13px}
+  .drow{display:flex;gap:8px;align-items:center;margin:10px 0 4px;flex-wrap:wrap}
+  .daddr{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--dim);background:var(--panel2);
+    border:1px solid var(--line);border-radius:8px;padding:6px 9px;word-break:break-all;flex:1}
+  .copy{border:1px solid var(--line2);background:var(--panel2);color:var(--dim);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12px}
+  .copy:hover{color:var(--green);border-color:var(--green)}
+  .dsec{margin-top:18px;font-size:11px;letter-spacing:.8px;color:var(--dimmer);font-weight:800;text-transform:uppercase}
+  .checkline{display:flex;gap:9px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px;align-items:flex-start}
+  .checkline:last-child{border-bottom:none}
+  .cicon{flex:none;width:20px;text-align:center;font-weight:900}
+  .cicon.pass{color:var(--green)} .cicon.warn{color:var(--yellow)} .cicon.fail{color:var(--red)} .cicon.unknown{color:var(--dimmer)}
+  .clabel{font-weight:700;min-width:120px}
+  .cdetail{color:var(--dim);font-size:12.5px}
+  .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .mcell{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .mcell .v{font-weight:900;font-size:15px}
+  .mcell .l{color:var(--dim);font-size:10.5px;margin-top:2px}
+  .confbar{height:6px;border-radius:6px;background:#1c2223;overflow:hidden;margin-top:8px}
+  .confbar i{display:block;height:100%;background:var(--green)}
+
+  /* toasts */
+  #toasts{position:fixed;bottom:20px;right:20px;z-index:60;display:flex;flex-direction:column;gap:8px}
+  .toast{background:var(--panel2);border:1px solid var(--line2);border-left:3px solid var(--green);
+    border-radius:12px;padding:11px 15px;font-size:13px;min-width:230px;box-shadow:0 10px 30px rgba(0,0,0,.5);
+    animation:slidein .25s ease}
+  .toast.SCAM{border-left-color:var(--scam)} .toast.RED{border-left-color:var(--red)} .toast.YELLOW{border-left-color:var(--yellow)}
+  @keyframes slidein{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+
+  /* pricing */
+  .pricing{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:6px}
+  .plan{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;position:relative;display:flex;flex-direction:column}
+  .plan.featured{border-color:var(--green);box-shadow:0 0 0 1px var(--green-soft),0 20px 50px rgba(0,200,5,.06)}
+  .plan .tag{position:absolute;top:-11px;left:22px;background:var(--green);color:#031403;font-size:11px;font-weight:800;padding:3px 12px;border-radius:999px}
+  .plan .who{font-size:12px;color:var(--dim);font-weight:700;text-transform:uppercase;letter-spacing:.6px}
+  .plan .nm{font-size:19px;font-weight:900;margin:6px 0 2px;letter-spacing:-.3px}
+  .plan .pr{font-size:30px;font-weight:900;letter-spacing:-1px;margin:8px 0 2px}
+  .plan .pr small{font-size:13px;color:var(--dim);font-weight:600}
+  .plan .per{color:var(--dim);font-size:12px;margin-bottom:12px}
+  .plan ul{list-style:none;padding:0;margin:0 0 16px;flex:1}
+  .plan li{font-size:13px;color:var(--text);padding:5px 0 5px 22px;position:relative}
+  .plan li:before{content:"✓";position:absolute;left:0;color:var(--green);font-weight:900}
+  .plan li.no{color:var(--dim)} .plan li.no:before{content:"–";color:var(--dimmer)}
+  .plan .buy{width:100%;text-align:center;padding:11px;border-radius:12px;font-weight:800;cursor:pointer;font-size:14px;border:1px solid var(--line2);background:transparent;color:var(--text)}
+  .plan.featured .buy{background:var(--green);color:#031403;border:none;box-shadow:0 0 18px var(--green-glow)}
+  .plan .buy:hover{border-color:var(--green)}
+
+  /* payment modal */
+  #payoverlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:70;display:none;align-items:center;justify-content:center;padding:20px}
+  #payoverlay.open{display:flex}
+  .paycard{background:var(--panel);border:1px solid var(--line2);border-radius:20px;max-width:440px;width:100%;padding:24px;position:relative;max-height:92vh;overflow-y:auto}
+  .paycard h3{margin:0 0 4px;font-size:19px;font-weight:900}
+  .paycard .muted{color:var(--dim);font-size:13px}
+  .payamount{font-size:25px;font-weight:900;color:var(--green);letter-spacing:-.5px;margin:14px 0 2px;font-variant-numeric:tabular-nums;word-break:break-all}
+  .payfield{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-top:10px;font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all;display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .payfield .copy{flex:none}
+  .paystatus{margin-top:16px;padding:12px;border-radius:12px;text-align:center;font-weight:700;font-size:14px;background:var(--yellow-soft);color:var(--yellow)}
+  .paystatus.paid{background:var(--green-soft);color:var(--green)}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--yellow);border-top-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-right:6px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .segbtns{display:flex;gap:6px;margin-top:12px}
+  .seg{flex:1;text-align:center;padding:8px;border:1px solid var(--line2);border-radius:10px;cursor:pointer;font-size:13px;font-weight:700;color:var(--dim);background:transparent}
+  .seg.on{border-color:var(--green);color:var(--green);background:var(--green-soft)}
+  .payin{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 12px;font-size:13px;margin-top:8px;outline:none;font-family:inherit}
+  .payin:focus{border-color:var(--green)}
+
+  section.wrap{max-width:1220px;margin:0 auto;padding:24px 28px 0}
+  section.wrap h2{font-size:22px;font-weight:900;letter-spacing:-.5px;margin:24px 0 14px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;transition:transform .15s,border-color .15s}
+  .card:hover{transform:translateY(-2px);border-color:var(--line2)}
+  .card .ic{width:36px;height:36px;border-radius:12px;background:var(--green-soft);display:flex;align-items:center;justify-content:center;font-size:17px;margin-bottom:11px}
+  .card .t{font-weight:800;margin-bottom:5px;letter-spacing:-.2px}
+  .card .d{color:var(--dim);font-size:12.5px}
+  .card.danger .ic{background:var(--scam-soft)}
+  .boost{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:6px}
+  .boostcard{border-radius:20px;padding:24px;border:1px solid var(--line);
+    background:radial-gradient(120% 140% at 0% 0%,var(--green-soft),transparent 55%),var(--panel)}
+  .boostcard.tg{background:radial-gradient(120% 140% at 0% 0%,rgba(42,171,238,.12),transparent 55%),var(--panel)}
+  .boostcard .t{font-size:16px;font-weight:900;margin-bottom:7px;letter-spacing:-.3px}
+  .boostcard .d{color:var(--dim);font-size:13px;margin-bottom:14px}
+  .boostcard .price{font-weight:900;color:var(--green);margin-right:10px}
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:24px 28px 32px;color:var(--dim);font-size:12px;text-align:center;line-height:1.8}
+  footer b{color:var(--text)}
+  .featherline{display:flex;justify-content:center;margin-bottom:8px;opacity:.9}
+  @media (max-width:760px){
+    .navlinks a:not(.cta){display:none}
+    .hero{padding-top:34px}
+    .chart{display:none}
+    #q{min-width:0;flex:1}
+    .live{width:100%;margin-left:0}
+    .mgrid{grid-template-columns:repeat(2,1fr)}
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="logo" href="/">
+    <svg class="feather" width="26" height="26" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="16" fill="#0e1011"/>
+      <path d="M46 12c-9 1-17 5-22 12-4 5-6 12-6 20l4-2c6-3 12-4 16-9 5-6 7-13 8-21z" fill="#00c805"/>
+      <path d="M18 46c8-2 14-5 19-10" stroke="#00c805" stroke-width="3" stroke-linecap="round" fill="none"/>
+    </svg>
+    Hood<b>Scan</b>
+  </a>
+  <div class="navlinks">
+    <a href="#feed">Live feed</a>
+    <a href="#how">How it works</a>
+    <a href="#pricing">Pricing</a>
+    <a href="/docs.html">Docs</a>
+    <a class="cta" href="#feed">Scan the chain</a>
+  </div>
+</nav>
+
+<section class="hero">
+  <svg class="chart" viewBox="0 0 560 300" aria-hidden="true">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#00c805" stop-opacity=".22"/>
+      <stop offset="100%" stop-color="#00c805" stop-opacity="0"/>
+    </linearGradient></defs>
+    <path class="area" d="M20 250 C80 240 110 210 150 205 S230 215 265 185 S330 120 370 110 S450 70 520 40 L520 300 L20 300 Z"/>
+    <path class="line" d="M20 250 C80 240 110 210 150 205 S230 215 265 185 S330 120 370 110 S450 70 520 40"/>
+    <g class="tip"><circle class="pulse" cx="520" cy="40" r="7" fill="#00c805" opacity=".25"/><circle cx="520" cy="40" r="4" fill="#00c805"/></g>
+  </svg>
+
+  <h1>Every new token on<br>Robinhood Chain, <em>checked<br>in seconds.</em></h1>
+  <p class="sub">Realtime feed of every launch — with <b>honeypot simulation</b>, <b>LP-lock verification</b>,
+    contract-risk &amp; ownership analysis, deployer history, holder concentration and
+    <b>fake stock-token detection</b> against the official Robinhood registry.</p>
+  <div class="checkbox-row">
+    <input class="checkinput" id="checkaddr" placeholder="Paste any token address — 0x… — and get a verdict" spellcheck="false">
+    <button class="cta" id="checkbtn">Check</button>
+  </div>
+
+  <div class="statgrid">
+    <div class="stat ok"><div class="v" id="s_total">—</div><div class="l">tokens indexed</div></div>
+    <div class="stat"><div class="v" id="s_24h">—</div><div class="l">launched last 24h</div></div>
+    <div class="stat red"><div class="v" id="s_red">—</div><div class="l">high-risk (RED)</div></div>
+    <div class="stat scam"><div class="v" id="s_scam">—</div><div class="l">fake stock tokens</div></div>
+    <div class="stat"><div class="v" id="s_block">—</div><div class="l">last block</div></div>
+  </div>
+</section>
+
+<div class="demobanner" id="demobanner"><div class="inner">
+  ⚡ Demo preview with sample data — start the HoodScan server to see live launches.
+</div></div>
+
+<div class="toolbar" id="feed">
+  <input id="q" placeholder="Search symbol, name or address…">
+  <select id="verdict">
+    <option value="">All verdicts</option>
+    <option value="GREEN">🟢 GREEN</option>
+    <option value="YELLOW">🟡 YELLOW</option>
+    <option value="RED">🔴 RED</option>
+    <option value="SCAM">☠️ SCAM</option>
+  </select>
+  <select id="quote">
+    <option value="">All quotes</option>
+    <option>WETH</option><option>USDG</option><option>OTHER</option>
+  </select>
+  <button class="chip" id="watchchip" title="Show only starred tokens">★ Watchlist</button>
+  <button class="iconbtn" id="bell" title="Browser notifications for SCAM/GREEN launches">🔔</button>
+  <div class="live"><span class="dot" id="dot"></span><span id="livetext">connecting…</span></div>
+</div>
+
+<main>
+  <div class="tablewrap">
+    <table>
+      <thead><tr>
+        <th></th>
+        <th>Token</th>
+        <th>Verdict</th>
+        <th class="sortable" data-key="score">Score <span class="arrow" data-a="score"></span></th>
+        <th class="sortable" data-key="age">Age <span class="arrow" data-a="age"></span></th>
+        <th class="sortable" data-key="trades">5m B/S <span class="arrow" data-a="trades"></span></th>
+        <th class="sortable" data-key="vol">Vol 5m <span class="arrow" data-a="vol"></span></th>
+        <th class="sortable" data-key="change">Δ 1h <span class="arrow" data-a="change"></span></th>
+        <th class="sortable" data-key="liq">Liquidity <span class="arrow" data-a="liq"></span></th>
+        <th>Price</th>
+      </tr></thead>
+      <tbody id="rows"><tr><td colspan="10" class="empty"><b>Indexer warming up…</b><br>New launches appear here automatically.</td></tr></tbody>
+    </table>
+  </div>
+</main>
+
+<section class="wrap" id="how">
+  <h2>Seven checks on every launch</h2>
+  <div class="cards">
+    <div class="card danger"><div class="ic">☠️</div><div class="t">Fake stock detector</div>
+      <div class="d">Ticker imitates an official Robinhood Stock Token but the contract isn't the canonical address → instant SCAM. Deterministic — checked against the official registry.</div></div>
+    <div class="card danger"><div class="ic">🍯</div><div class="t">Honeypot simulation</div>
+      <div class="d">We simulate a transfer out of the pool via eth_call. If it reverts — selling is likely blocked. Buys that can't be sold are the classic trap.</div></div>
+    <div class="card"><div class="ic">🔒</div><div class="t">LP lock</div>
+      <div class="d">Who owns the pool's liquidity? Burn/locker → safe. A normal wallet → they can pull it anytime.</div></div>
+    <div class="card"><div class="ic">🧬</div><div class="t">Contract risk</div>
+      <div class="d">Upgradeable proxy? mint / blacklist / pause / hidden limits in bytecode? Owner still active or renounced?</div></div>
+    <div class="card"><div class="ic">👤</div><div class="t">Deployer history</div>
+      <div class="d">Serial token factories get penalized. First-time deployers get the benefit of the doubt.</div></div>
+    <div class="card"><div class="ic">🐋</div><div class="t">Holder concentration</div>
+      <div class="d">Top-10 wallet share, pool excluded. Above 60% — dump risk, above 85% — extreme.</div></div>
+    <div class="card"><div class="ic">💧</div><div class="t">Liquidity + momentum</div>
+      <div class="d">Actual WETH/USDG in the pool plus live buys/sells, volume and 1h price move from Swap events.</div></div>
+  </div>
+</section>
+
+<section class="wrap" id="pricing">
+  <h2>Pricing — pay on-chain, no card, no signup</h2>
+  <p style="color:var(--dim);margin:-6px 0 4px;font-size:14px;max-width:640px">
+    Everything is priced in <b style="color:var(--text)">USDG</b> or <b style="color:var(--text)">WETH</b> and paid
+    directly on Robinhood Chain to our treasury. Your unique payment amount identifies the order — activation is
+    automatic within ~1 minute. Prices below reflect the live server config.</p>
+  <div class="pricing" id="pricingGrid">
+    <div class="plan">
+      <div class="who">Traders</div><div class="nm">Free</div>
+      <div class="pr">$0</div><div class="per">forever</div>
+      <ul>
+        <li>Full live feed &amp; verdicts</li>
+        <li>Watchlist &amp; token drawer</li>
+        <li>20 on-demand /check per day</li>
+        <li class="no">No API access</li>
+      </ul>
+      <button class="buy" onclick="document.getElementById('feed').scrollIntoView()">Start scanning</button>
+    </div>
+    <div class="plan featured">
+      <div class="tag">Most popular</div>
+      <div class="who">Traders</div><div class="nm">PRO</div>
+      <div class="pr" id="proPrice">19 <small>USDG</small></div><div class="per">per 30 days</div>
+      <ul>
+        <li>Unlimited /check scans</li>
+        <li>API key — 1,200 req/min</li>
+        <li>Priority SCAM/GREEN alerts</li>
+        <li>Momentum &amp; history endpoints</li>
+      </ul>
+      <button class="buy" data-product="pro">Go PRO</button>
+    </div>
+    <div class="plan">
+      <div class="who">Token teams</div><div class="nm">Boost</div>
+      <div class="pr" id="boostPrice">199 <small>USDG</small></div><div class="per">per token · 30 days</div>
+      <ul>
+        <li>Verified profile: logo, site, socials</li>
+        <li>Highlighted row + ★ badge</li>
+        <li>Instant re-scan on demand</li>
+        <li>“Clean” signal to traders</li>
+      </ul>
+      <button class="buy" data-product="boost">Boost a token</button>
+    </div>
+    <div class="plan">
+      <div class="who">Token teams</div><div class="nm">Promoted</div>
+      <div class="pr" id="promotedPrice">99 <small>USDG</small></div><div class="per">per token · 24 hours</div>
+      <ul>
+        <li>Pinned to top of the feed</li>
+        <li>Featured in “Promoted” strip</li>
+        <li>Homepage rotation</li>
+        <li>Best for launch day</li>
+      </ul>
+      <button class="buy" data-product="promoted">Promote a token</button>
+    </div>
+  </div>
+  <p style="color:var(--dimmer);font-size:12px;margin-top:12px">
+    Boost/Promoted are advertising placements and <b>not</b> an endorsement — a boosted token still shows its real
+    verdict, and a SCAM verdict cannot be bought off. See <a href="/docs.html#trust">Docs → Trust rules</a>.</p>
+</section>
+
+<section class="wrap" id="boost">
+  <h2>Realtime Telegram</h2>
+  <div class="boost">
+    <div class="boostcard tg" id="tg">
+      <div class="t">📣 Alerts + bot</div>
+      <div class="d">Every new launch with its verdict, straight to your phone. <code>/check</code> any address, <code>/pro</code> to subscribe — right in the chat.</div>
+      <a class="cta" href="https://t.me/" target="_blank">Join the channel</a>
+    </div>
+    <div class="boostcard">
+      <div class="t">📚 Read the docs</div>
+      <div class="d">Scoring methodology, tokenomics, full API reference, security model and roadmap — everything a serious project should publish.</div>
+      <a class="btn2" href="/docs.html">Open documentation</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="featherline">
+    <svg width="20" height="20" viewBox="0 0 64 64"><path d="M46 12c-9 1-17 5-22 12-4 5-6 12-6 20l4-2c6-3 12-4 16-9 5-6 7-13 8-21z" fill="#00c805" opacity=".8"/></svg>
+  </div>
+  HoodScan is an independent community tool. <b>Not affiliated with, endorsed by, or connected to Robinhood Markets, Inc.</b> in any way. "Robinhood" is a trademark of Robinhood Markets, Inc.<br>
+  Signals are heuristics with a per-report confidence level — not guarantees. Nothing here is financial advice. DYOR.
+</footer>
+
+<div id="overlay" onclick="closeDrawer()"></div>
+<aside id="drawer" aria-label="Token details"></aside>
+
+<div id="payoverlay">
+  <div class="paycard" id="paycard"></div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let explorer = "https://robinhoodchain.blockscout.com";
+let known = new Set(); let firstLoad = true; let demoMode = false;
+let lastItems = [];
+let sortKey = null, sortDir = "desc";
+let watchOnly = false;
+const watch = new Set(JSON.parse(localStorage.getItem("hs_watch") || "[]"));
+let notifOn = localStorage.getItem("hs_notif") === "1";
+
+/* ---------- demo data (only when the API is unreachable) ---------- */
+function dm(b5,s5,v5,b1,s1,v1,ch){return{buys5m:b5,sells5m:s5,vol5m:v5,buys1h:b1,sells1h:s1,vol1h:v1,change1h:ch,lastTradeAt:Math.floor(Date.now()/1000)-40};}
+function chk(id,label,status,detail){return{id,label,status,detail,scoreDelta:0};}
+const DEMO = {
+  stats:{ totalTokens:6841, last24h:1224, red:301, scam:47, lastBlock:2408113 },
+  items:[
+    dtok("CASHKITTEN","Cash Kitten","0x7a1e00000000000000000000000000000000d001","GREEN",92,1,"12m","14.20 WETH",0.00081,dm(18,6,9.4,140,52,88.2,412),[
+      chk("honeypot","Sell simulation","pass","Transfers out of the pool succeed."),
+      chk("lp_lock","LP lock","pass","All LP positions held by burn/locker addresses."),
+      chk("deployer","Deployer history","pass","First token from this wallet."),
+      chk("holders","Holder concentration","pass","Top-10 wallets hold 21%."),
+      chk("liquidity","Liquidity","pass","14.20 WETH in pool."),
+      chk("contract_risk","Contract risk","pass","No mint/blacklist/pause selectors, not a proxy."),
+      chk("ownership","Ownership","pass","Ownership renounced.")]),
+    dtok("TSLA","Tesla Token","0x99f200000000000000000000000000000000d002","SCAM",0,1,"27m","0.90 WETH",1.02,dm(3,9,1.1,15,44,6.3,-71),[
+      chk("fake_stock","Fake Stock Token","fail","Symbol \"TSLA\" imitates the canonical Robinhood token 0x322f…b2d — this contract is NOT it.")]),
+    dtok("HONEYTRAP","Honey Trap Inu","0x5be100000000000000000000000000000000d003","RED",35,0.86,"44m","3.90 WETH",0.00002,dm(31,0,4.8,120,2,21.0,930),[
+      chk("honeypot","Sell simulation","fail","Token transfers FROM THE POOL revert — classic honeypot pattern. Selling may be impossible."),
+      chk("lp_lock","LP lock","pass","All LP positions locked."),
+      chk("holders","Holder concentration","warn","Top-10 wallets hold 41%."),
+      chk("contract_risk","Contract risk","warn","Owner-privilege functions in bytecode: blacklist(address).")]),
+    dtok("LILJOHN","Little John Jr","0x4bc300000000000000000000000000000000d004","YELLOW",55,0.71,"1h","2.14 WETH",0.00004,dm(6,4,0.9,45,39,7.7,12),[
+      chk("lp_lock","LP lock","pass","All LP positions locked."),
+      chk("holders","Holder concentration","warn","Top-10 wallets hold 48%."),
+      chk("ownership","Ownership","warn","Owner is active: 0x8ac2…9917.")]),
+    dtok("HOODWIFHAT","hood wif hat","0x1d0900000000000000000000000000000000d005","RED",15,0.86,"2h","0.31 WETH",0.000009,dm(2,11,0.4,19,84,3.2,-64),[
+      chk("lp_lock","LP lock","fail","LP position owner can withdraw liquidity: 0x8ac2…9917"),
+      chk("deployer","Deployer history","fail","Serial deployer: 12 tokens from the same wallet."),
+      chk("holders","Holder concentration","fail","Top-10 wallets hold 78% — dump risk.")]),
+    dtok("ARROWCAT","Arrow Cat","0xe77100000000000000000000000000000000d006","GREEN",84,1,"3h","9.75 WETH",0.00033,dm(9,7,2.2,96,71,40.6,58),[
+      chk("honeypot","Sell simulation","pass","Transfers out of the pool succeed."),
+      chk("lp_lock","LP lock","pass","All LP positions locked."),
+      chk("contract_risk","Contract risk","pass","Clean bytecode, not a proxy."),
+      chk("ownership","Ownership","pass","Ownership renounced.")])
+  ]
+};
+function dtok(sym,name,addr,verdict,score,conf,ageStr,liq,price,momentum,checks){
+  return { demo:true, ageStr, liqStr:liq,
+    meta:{symbol:sym,name,address:addr},
+    pool:{address:addr}, quote:"WETH", priceQuote:price, momentum,
+    firstSeenAt:Math.floor(Date.now()/1000),
+    safety:{verdict,score,confidence:conf,checks} };
+}
+
+/* ---------- utils ---------- */
+function age(ts){const s=Math.max(1,Math.floor(Date.now()/1000-ts));
+  if(s<60)return s+"s";if(s<3600)return Math.floor(s/60)+"m";if(s<86400)return Math.floor(s/3600)+"h";return Math.floor(s/86400)+"d";}
+function fmtPrice(x){if(x==null)return"—";if(x>=1000)return x.toFixed(0);if(x>=0.01)return x.toFixed(4);return x.toExponential(2);}
+function fmtVol(x,quote){if(x==null)return"—";const v=x>=100?x.toFixed(0):x>=1?x.toFixed(2):x.toFixed(3);return v+" "+(quote==="USDG"?"USDG":"Ξ");}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function avClass(v){return v==="GREEN"?"":v==="RED"?"r":v==="SCAM"?"s":v==="YELLOW"?"y":"n";}
+function barColor(v){return v==="GREEN"?"var(--green)":v==="YELLOW"?"var(--yellow)":v==="SCAM"?"var(--scam)":"var(--red)";}
+function saveWatch(){localStorage.setItem("hs_watch",JSON.stringify([...watch]));}
+
+/* ---------- table ---------- */
+function render(items){
+  lastItems = items;
+  const rows = $("rows");
+  if(!items.length){rows.innerHTML='<tr><td colspan="10" class="empty"><b>No tokens match your filters.</b></td></tr>';return;}
+  rows.innerHTML = items.map((t,i)=>{
+    const v=t.safety?t.safety.verdict:"NA";
+    const m=t.momentum;
+    const isNew=!firstLoad&&!demoMode&&!known.has(t.meta.address);
+    const starred=watch.has(t.meta.address);
+    const liq=t.demo?t.liqStr:(t.liquidityQuote!=null?t.liquidityQuote.toFixed(2)+" "+t.quote:"—");
+    const ch=m&&m.change1h!=null?m.change1h:null;
+    return `<tr class="${isNew?"newrow":""}" data-i="${i}">
+      <td><button class="star ${starred?"on":""}" data-addr="${t.meta.address}" title="Watchlist">${starred?"★":"☆"}</button></td>
+      <td><div class="tk">
+        <div class="avatar ${avClass(v)}">${esc(t.meta.symbol.slice(0,2).toUpperCase())}</div>
+        <div><span class="sym">${esc(t.meta.symbol)}</span><div class="name">${esc(t.meta.name)}</div></div>
+      </div></td>
+      <td><span class="badge ${v}">${v==="NA"?"…":v}</span></td>
+      <td><span class="score">${t.safety?t.safety.score:"—"}<small>/100</small></span>
+        ${t.safety?`<div class="scorebar"><i style="width:${t.safety.score}%;background:${barColor(v)}"></i></div>`:""}</td>
+      <td class="num">${t.demo?t.ageStr:age(t.firstSeenAt)}</td>
+      <td class="num bs">${m?`<b>${m.buys5m}</b>/<i>${m.sells5m}</i>`:"—"}</td>
+      <td class="num">${m?fmtVol(m.vol5m,t.quote):"—"}</td>
+      <td class="num">${ch==null?"—":`<span class="${ch>=0?"up":"down"}">${ch>=0?"+":""}${ch}%</span>`}</td>
+      <td class="num">${liq}</td>
+      <td class="num">${fmtPrice(t.priceQuote)} ${t.priceQuote!=null?`<small>${t.quote}</small>`:""}</td>
+    </tr>`;
+  }).join("");
+  if(!demoMode){items.forEach(t=>known.add(t.meta.address));firstLoad=false;}
+
+  rows.querySelectorAll(".star").forEach(b=>b.addEventListener("click",e=>{
+    e.stopPropagation();
+    const a=b.dataset.addr;
+    if(watch.has(a)){watch.delete(a);}else{watch.add(a);}
+    saveWatch();tick();
+  }));
+  rows.querySelectorAll("tr[data-i]").forEach(tr=>tr.addEventListener("click",()=>{
+    openDrawer(lastItems[Number(tr.dataset.i)]);
+  }));
+}
+
+function setStats(st){
+  $("s_total").textContent=st.totalTokens.toLocaleString();
+  $("s_24h").textContent=st.last24h.toLocaleString();
+  $("s_red").textContent=st.red.toLocaleString();
+  $("s_scam").textContent=st.scam.toLocaleString();
+  $("s_block").textContent=st.lastBlock?st.lastBlock.toLocaleString():"—";
+}
+
+/* ---------- drawer ---------- */
+function checkIcon(s){return s==="pass"?"✓":s==="warn"?"!":s==="fail"?"✗":"?";}
+function openDrawer(t,liveNote){
+  if(!t)return;
+  const v=t.safety?t.safety.verdict:"NA";
+  const m=t.momentum;
+  const conf=t.safety&&t.safety.confidence!=null?Math.round(t.safety.confidence*100):null;
+  $("drawer").innerHTML=`
+    <button class="dclose" onclick="closeDrawer()">✕</button>
+    <div class="dhead">
+      <div class="avatar ${avClass(v)}">${esc((t.meta.symbol||"?").slice(0,2).toUpperCase())}</div>
+      <div><div class="dsym">${esc(t.meta.symbol)} <span class="badge ${v}" style="vertical-align:3px">${v}</span></div>
+        <div class="dname">${esc(t.meta.name)}${t.safety?` · score <b>${t.safety.score}/100</b>`:""}</div></div>
+    </div>
+    ${liveNote?`<div class="dname" style="color:var(--yellow)">${esc(liveNote)}</div>`:""}
+    <div class="drow"><div class="daddr">${t.meta.address}</div>
+      <button class="copy" onclick="navigator.clipboard.writeText('${t.meta.address}')">Copy</button>
+      <button class="copy" onclick="navigator.clipboard.writeText(location.origin+'/?t=${t.meta.address}')">Share</button></div>
+    ${conf!=null?`<div class="dsec">Confidence — ${conf}% of checks returned data</div><div class="confbar"><i style="width:${conf}%"></i></div>`:""}
+    <div class="dsec">Safety checks</div>
+    ${(t.safety?.checks||[]).map(c=>`
+      <div class="checkline"><div class="cicon ${c.status}">${checkIcon(c.status)}</div>
+        <div><span class="clabel">${esc(c.label)}</span><div class="cdetail">${esc(c.detail)}</div></div></div>`).join("")||'<div class="cdetail">No report yet.</div>'}
+    ${m?`<div class="dsec">Momentum</div><div class="mgrid">
+      <div class="mcell"><div class="v"><span style="color:var(--green)">${m.buys5m}</span>/<span style="color:var(--red)">${m.sells5m}</span></div><div class="l">buys/sells · 5m</div></div>
+      <div class="mcell"><div class="v">${fmtVol(m.vol5m,t.quote)}</div><div class="l">volume · 5m</div></div>
+      <div class="mcell"><div class="v">${m.change1h==null?"—":(m.change1h>=0?"+":"")+m.change1h+"%"}</div><div class="l">price · 1h</div></div>
+      <div class="mcell"><div class="v"><span style="color:var(--green)">${m.buys1h}</span>/<span style="color:var(--red)">${m.sells1h}</span></div><div class="l">buys/sells · 1h</div></div>
+      <div class="mcell"><div class="v">${fmtVol(m.vol1h,t.quote)}</div><div class="l">volume · 1h</div></div>
+      <div class="mcell"><div class="v">${fmtPrice(t.priceQuote)}</div><div class="l">price · ${t.quote}</div></div>
+    </div>`:""}
+    <div class="dsec">Links</div>
+    <div class="drow">
+      ${t.demo?'<span class="cdetail">demo token — no explorer page</span>':
+      `<a class="copy" target="_blank" href="${explorer}/token/${t.meta.address}">Explorer ↗</a>
+       ${t.pool&&t.pool.address&&!t.pool.address.startsWith("0x0000000000")?`<a class="copy" target="_blank" href="${explorer}/address/${t.pool.address}">Pool ↗</a>`:""}`}
+    </div>`;
+  $("drawer").classList.add("open");$("overlay").classList.add("open");
+}
+function closeDrawer(){$("drawer").classList.remove("open");$("overlay").classList.remove("open");}
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDrawer();});
+
+/* ---------- check any address ---------- */
+async function checkAddress(addr){
+  addr=(addr||"").trim();
+  if(!/^0x[0-9a-fA-F]{40}$/.test(addr)){toast("Enter a valid 0x… address","YELLOW");return;}
+  if(demoMode){toast("Demo mode: start the server for live checks","YELLOW");return;}
+  toast("Scanning "+addr.slice(0,10)+"…","GREEN");
+  try{
+    const r=await fetch("/api/check/"+addr).then(x=>x.json());
+    if(r.token){openDrawer(r.token);}
+    else if(r.report){openDrawer({meta:r.meta,safety:r.report,quote:"OTHER",priceQuote:null,pool:{address:"0x0"},momentum:null},r.note);}
+    else toast(r.error||"Check failed","RED");
+  }catch(e){toast("Check failed","RED");}
+}
+$("checkbtn").addEventListener("click",()=>checkAddress($("checkaddr").value));
+$("checkaddr").addEventListener("keydown",e=>{if(e.key==="Enter")checkAddress($("checkaddr").value);});
+
+/* ---------- toasts & notifications ---------- */
+function toast(text,verdict){
+  const el=document.createElement("div");
+  el.className="toast "+(verdict||"");
+  el.innerHTML=text;
+  $("toasts").appendChild(el);
+  setTimeout(()=>el.remove(),6000);
+}
+function updateBell(){$("bell").classList.toggle("on",notifOn);}
+$("bell").addEventListener("click",async()=>{
+  if(!notifOn){
+    if(Notification&&Notification.permission!=="granted"){await Notification.requestPermission();}
+    notifOn=Notification&&Notification.permission==="granted";
+    if(!notifOn)toast("Notifications blocked by browser","YELLOW");
+  }else notifOn=false;
+  localStorage.setItem("hs_notif",notifOn?"1":"0");updateBell();
+});
+updateBell();
+
+/* ---------- filters / sorting ---------- */
+$("watchchip").addEventListener("click",()=>{watchOnly=!watchOnly;$("watchchip").classList.toggle("on",watchOnly);tick();});
+document.querySelectorAll("th.sortable").forEach(th=>th.addEventListener("click",()=>{
+  const k=th.dataset.key;
+  if(sortKey===k){sortDir=sortDir==="desc"?"asc":"desc";}else{sortKey=k;sortDir="desc";}
+  document.querySelectorAll(".arrow").forEach(a=>a.textContent="");
+  th.querySelector(".arrow").textContent=sortDir==="desc"?"▼":"▲";
+  tick();
+}));
+
+function applyLocalFilters(items){
+  const q=$("q").value.toLowerCase(),v=$("verdict").value,qu=$("quote").value;
+  let out=items.filter(t=>
+    (!q||t.meta.symbol.toLowerCase().includes(q)||t.meta.name.toLowerCase().includes(q)||t.meta.address.toLowerCase().includes(q))&&
+    (!v||t.safety?.verdict===v)&&(!qu||t.quote===qu)&&(!watchOnly||watch.has(t.meta.address)));
+  if(sortKey){
+    const mul=sortDir==="asc"?1:-1;
+    const key=t=>sortKey==="score"?(t.safety?.score??-1):sortKey==="liq"?(parseFloat(t.liqStr)||0)
+      :sortKey==="vol"?(t.momentum?.vol5m??0):sortKey==="change"?(t.momentum?.change1h??-1e9)
+      :sortKey==="trades"?((t.momentum?.buys5m??0)+(t.momentum?.sells5m??0)):t.firstSeenAt;
+    out=out.sort((a,b)=>mul*(key(a)-key(b)));
+  }
+  return out;
+}
+
+function enterDemo(){
+  demoMode=true;
+  $("demobanner").style.display="block";
+  $("dot").classList.add("err");
+  $("livetext").textContent="demo preview";
+  setStats(DEMO.stats);
+  render(applyLocalFilters(DEMO.items));
+}
+
+/* ---------- data loop ---------- */
+async function tick(){
+  try{
+    const p=new URLSearchParams();
+    if($("q").value)p.set("q",$("q").value);
+    if($("verdict").value)p.set("verdict",$("verdict").value);
+    if($("quote").value)p.set("quote",$("quote").value);
+    if(watchOnly&&watch.size)p.set("watch",[...watch].join(","));
+    if(sortKey){p.set("sort",sortKey);p.set("dir",sortDir);}
+    const [tok,st]=await Promise.all([
+      fetch("/api/tokens?"+p).then(r=>r.json()),
+      fetch("/api/stats").then(r=>r.json()),
+    ]);
+    demoMode=false;$("demobanner").style.display="none";
+    explorer=tok.explorer||explorer;
+    render(watchOnly&&!watch.size?[]:(tok.items||[]));
+    setStats(st);
+    $("dot").classList.remove("err");
+    $("livetext").textContent=sseOk?"live · streaming":"live · polling";
+  }catch(e){
+    if(!demoMode)enterDemo();else render(applyLocalFilters(DEMO.items));
+  }
+}
+["q","verdict","quote"].forEach(id=>$(id).addEventListener("input",tick));
+
+/* ---------- SSE live stream ---------- */
+let sseOk=false;
+try{
+  const es=new EventSource("/api/stream");
+  es.addEventListener("hello",()=>{sseOk=true;});
+  es.addEventListener("token",e=>{
+    const d=JSON.parse(e.data);
+    toast(`New launch: <b>${esc(d.symbol)}</b> — ${d.verdict} (${d.score}/100)`,d.verdict);
+    if(notifOn&&(d.verdict==="SCAM"||d.verdict==="GREEN")){
+      try{new Notification("HoodScan: "+d.symbol,{body:d.verdict+" · score "+d.score+"/100"});}catch(_){}
+    }
+    tick();
+  });
+  es.addEventListener("stats",()=>tick());
+  es.onerror=()=>{sseOk=false;};
+}catch(_){/* polling fallback below */}
+
+tick();setInterval(tick,5000);
+
+/* ---------- pricing + on-chain checkout ---------- */
+let PRICING=null, payCur="USDG", payPoll=null;
+async function loadPricing(){
+  try{
+    PRICING=await fetch("/api/pricing").then(r=>r.json());
+    const p=PRICING.products;
+    if(p){
+      $("proPrice").innerHTML=`${p.pro.usdg} <small>USDG</small>`;
+      $("boostPrice").innerHTML=`${p.boost.usdg} <small>USDG</small>`;
+      $("promotedPrice").innerHTML=`${p.promoted.usdg} <small>USDG</small>`;
+    }
+  }catch(_){}
+}
+loadPricing();
+
+function priceLabel(product){
+  if(!PRICING||!PRICING.products)return"";
+  const p=PRICING.products[product];
+  return payCur==="USDG"?`${p.usdg} USDG`:`${p.weth} WETH`;
+}
+function openPay(product){
+  if(PRICING&&!PRICING.paymentsEnabled){
+    toast("Payments not configured on this server yet","YELLOW");
+  }
+  const needToken=(product==="boost"||product==="promoted");
+  $("paycard").innerHTML=`
+    <button class="dclose" onclick="closePay()">✕</button>
+    <h3>${product==="pro"?"HoodScan PRO":product==="boost"?"Boost your token":"Promote your token"}</h3>
+    <div class="muted">Pay on Robinhood Chain · ${PRICING?PRICING.network:"chain 4663"}</div>
+    <div class="segbtns">
+      <div class="seg on" data-cur="USDG" onclick="setCur('USDG','${product}')">USDG</div>
+      <div class="seg" data-cur="WETH" onclick="setCur('WETH','${product}')">WETH</div>
+    </div>
+    ${needToken?`<input class="payin" id="payToken" placeholder="Token address to ${product} — 0x…" spellcheck="false">`:""}
+    ${product==="boost"?`
+      <input class="payin" id="pf_site" placeholder="Website (optional)">
+      <input class="payin" id="pf_tg" placeholder="Telegram (optional)">
+      <input class="payin" id="pf_x" placeholder="X / Twitter (optional)">`:""}
+    <div class="payamount" id="payLabel">${priceLabel(product)}</div>
+    <div class="muted">${product==="pro"?PRICING?.products?.pro.days+" days · unlimited checks + API key":product==="boost"?"30 days · verified profile + highlight":"24 hours · pinned to top"}</div>
+    <button class="cta" style="width:100%;margin-top:16px" id="createOrder" onclick="createOrder('${product}')">Create payment</button>
+    <div class="muted" style="margin-top:10px;font-size:11.5px">You'll get an exact amount to send from any wallet. The amount is unique and confirms your order automatically — no signup, no card.</div>`;
+  $("payoverlay").classList.add("open");
+}
+function setCur(c,product){
+  payCur=c;
+  document.querySelectorAll(".seg").forEach(s=>s.classList.toggle("on",s.dataset.cur===c));
+  const l=$("payLabel"); if(l)l.textContent=priceLabel(product);
+}
+function closePay(){$("payoverlay").classList.remove("open");if(payPoll){clearInterval(payPoll);payPoll=null;}}
+async function createOrder(product){
+  const body={product,currency:payCur};
+  if(product==="boost"||product==="promoted"){
+    const ta=($("payToken")?.value||"").trim();
+    if(!/^0x[0-9a-fA-F]{40}$/.test(ta)){toast("Enter a valid token address","YELLOW");return;}
+    body.tokenAddress=ta;
+  }
+  if(product==="boost"){
+    body.profile={website:$("pf_site")?.value||"",telegram:$("pf_tg")?.value||"",x:$("pf_x")?.value||""};
+  }
+  $("createOrder").textContent="Creating…";
+  try{
+    const r=await fetch("/api/orders",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}).then(x=>x.json());
+    if(r.error){toast(r.error,"RED");$("createOrder").textContent="Create payment";return;}
+    showInvoice(r.order);
+  }catch(e){toast("Could not create order","RED");$("createOrder").textContent="Create payment";}
+}
+function showInvoice(o){
+  $("paycard").innerHTML=`
+    <button class="dclose" onclick="closePay()">✕</button>
+    <h3>Send exactly this amount</h3>
+    <div class="muted">On Robinhood Chain (id ${PRICING?PRICING.network:"4663"}) — from any wallet.</div>
+    <div class="payamount">${o.amountHuman} ${o.currency}</div>
+    <div class="payfield"><span>${o.payTo}</span><button class="copy" onclick="navigator.clipboard.writeText('${o.payTo}');toast('Address copied','GREEN')">Copy</button></div>
+    <div class="payfield"><span>Amount: ${o.amountHuman} ${o.currency}</span><button class="copy" onclick="navigator.clipboard.writeText('${o.amountHuman}');toast('Amount copied','GREEN')">Copy</button></div>
+    <div class="paystatus" id="payStatus"><span class="spin"></span>Waiting for payment…</div>
+    <div class="muted" style="margin-top:10px;font-size:11.5px">Order <code>${o.id}</code> · valid 24h. The exact amount is your order id — send the exact value or it won't match. This window updates automatically.</div>`;
+  pollOrder(o.id);
+}
+function pollOrder(id){
+  if(payPoll)clearInterval(payPoll);
+  payPoll=setInterval(async()=>{
+    try{
+      const r=await fetch("/api/orders/"+id).then(x=>x.json());
+      const o=r.order;
+      if(o&&o.status==="paid"){
+        clearInterval(payPoll);payPoll=null;
+        const st=$("payStatus");
+        st.className="paystatus paid";
+        st.innerHTML="✅ Payment confirmed!"+(o.apiKey?`<div style='margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all'>API key: ${o.apiKey}</div><div class='muted' style='margin-top:4px'>Save it — send as header <code>X-API-Key</code>.</div>`:"<div class='muted' style='margin-top:6px'>Your placement is live.</div>");
+        toast("Payment confirmed 🎉","GREEN");
+      }else if(o&&o.status==="expired"){
+        clearInterval(payPoll);payPoll=null;
+        $("payStatus").textContent="Order expired — reopen to get a fresh amount.";
+      }
+    }catch(_){}
+  },5000);
+}
+document.querySelectorAll(".buy[data-product]").forEach(b=>b.addEventListener("click",()=>openPay(b.dataset.product)));
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closePay();});
+$("payoverlay").addEventListener("click",e=>{if(e.target.id==="payoverlay")closePay();});
+
+/* ---------- deep link ?t=0x… ---------- */
+const deep=new URLSearchParams(location.search).get("t");
+if(deep)setTimeout(()=>checkAddress(deep),800);
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "name": "hoodscan",
+  "version": "0.1.0",
+  "description": "Screener + antirug for Robinhood Chain (chain id 4663). Realtime new-token feed with safety verdicts.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/src/main.js",
+    "dev": "tsc && node dist/src/main.js",
+    "smoke": "tsc && node dist/scripts/smoke.js",
+    "backfill": "tsc && node dist/scripts/backfill.js",
+    "test": "tsc && node --test dist/test/indexer.test.js dist/test/safety.test.js dist/test/payments.test.js"
+  },
+  "dependencies": {
+    "ethers": "^6.13.0",
+    "express": "^4.19.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.14.0",
+    "typescript": "^5.5.0"
+  }
+}

@@ -48,7 +48,7 @@ export class Store {
 
   persist(): void {
     if (!this.file) return;
-    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    fs.mkdirSync(path.dirname(this.file), { recursive: true, mode: 0o700 });
     const tmp = this.file + ".tmp";
     fs.writeFileSync(
       tmp,
@@ -65,6 +65,7 @@ export class Store {
         null,
         0,
       ),
+      { mode: 0o600 },
     );
     fs.renameSync(tmp, this.file);
   }

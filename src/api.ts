@@ -32,12 +32,35 @@ export function createApi(
 ): { app: express.Express; sse: SseHub } {
   const app = express();
   app.disable("x-powered-by");
-  app.set("trust proxy", true);
+  app.set("trust proxy", 1);
   app.use(express.json({ limit: "16kb" }));
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("X-XSS-Protection", "1; mode=block");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'");
+    next();
+  });
 
   /* ---------------- tier resolution + rate limiting ---------------- */
   const hits = new Map<string, { n: number; reset: number }>();
   const checkQuota = new Map<string, { n: number; reset: number }>();
+  const MAX_SSE_CLIENTS = 500;
+  const MAX_Q_LEN = 500;
+  const MAX_WATCH_LEN = 2000;
+
+  function cleanupRateMaps(): void {
+    const now = Date.now();
+    if (hits.size > 1000) {
+      for (const [k, v] of hits) { if (v.reset < now) hits.delete(k); }
+    }
+    if (checkQuota.size > 1000) {
+      for (const [k, v] of checkQuota) { if (v.reset < now) checkQuota.delete(k); }
+    }
+  }
+  setInterval(cleanupRateMaps, 60_000);
 
   app.use("/api/", (req, res, next) => {
     const key = String(req.header("x-api-key") ?? "");
@@ -55,7 +78,6 @@ export function createApi(
       res.status(429).json({ error: "rate limited", retryInMs: h.reset - now, tier: (req as any).tier });
       return;
     }
-    if (hits.size > 20_000) hits.clear();
     next();
   });
 
@@ -70,6 +92,10 @@ export function createApi(
   };
 
   app.get("/api/stream", (req, res) => {
+    if (clients.size >= MAX_SSE_CLIENTS) {
+      res.status(429).json({ error: "too many SSE connections" });
+      return;
+    }
     res.writeHead(200, {
       "content-type": "text/event-stream",
       "cache-control": "no-cache",
@@ -133,7 +159,7 @@ export function createApi(
     const { verdict, quote, q, watch, sort, dir } = req.query as Record<string, string>;
     if (verdict) items = items.filter((t) => t.safety?.verdict === verdict.toUpperCase());
     if (quote) items = items.filter((t) => t.quote === quote.toUpperCase());
-    if (q) {
+    if (q && q.length <= MAX_Q_LEN) {
       const needle = q.toLowerCase();
       items = items.filter(
         (t) =>
@@ -142,8 +168,8 @@ export function createApi(
           t.meta.address.includes(needle),
       );
     }
-    if (watch) {
-      const set = new Set(watch.toLowerCase().split(",").filter(Boolean));
+    if (watch && watch.length <= MAX_WATCH_LEN) {
+      const set = new Set(watch.toLowerCase().split(",").filter(Boolean).slice(0, 100));
       items = items.filter((t) => set.has(t.meta.address));
     }
 
@@ -203,7 +229,8 @@ export function createApi(
       const result = await deps.quickCheck(addr.toLowerCase());
       res.json({ source: "live", ...result });
     } catch (e) {
-      res.status(502).json({ error: `check failed: ${(e as Error).message}` });
+      console.error("[api] check failed:", (e as Error).message);
+      res.status(502).json({ error: "check failed" });
     }
   });
 

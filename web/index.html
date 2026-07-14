@@ -576,9 +576,9 @@ function openDrawer(t,liveNote){
         <div class="dname">${esc(t.meta.name)}${t.safety?` · score <b>${t.safety.score}/100</b>`:""}</div></div>
     </div>
     ${liveNote?`<div class="dname" style="color:var(--yellow)">${esc(liveNote)}</div>`:""}
-    <div class="drow"><div class="daddr">${t.meta.address}</div>
-      <button class="copy" onclick="navigator.clipboard.writeText('${t.meta.address}')">Copy</button>
-      <button class="copy" onclick="navigator.clipboard.writeText(location.origin+'/?t=${t.meta.address}')">Share</button></div>
+    <div class="drow"><div class="daddr">${esc(t.meta.address)}</div>
+      <button class="copy" data-copy="${esc(t.meta.address)}">Copy</button>
+      <button class="copy" data-copy="${esc(location.origin+'/?t='+t.meta.address)}">Share</button></div>
     ${conf!=null?`<div class="dsec">Confidence — ${conf}% of checks returned data</div><div class="confbar"><i style="width:${conf}%"></i></div>`:""}
     <div class="dsec">Safety checks</div>
     ${(t.safety?.checks||[]).map(c=>`
@@ -595,25 +595,29 @@ function openDrawer(t,liveNote){
     <div class="dsec">Links</div>
     <div class="drow">
       ${t.demo?'<span class="cdetail">demo token — no explorer page</span>':
-      `<a class="copy" target="_blank" href="${explorer}/token/${t.meta.address}">Explorer ↗</a>
-       ${t.pool&&t.pool.address&&!t.pool.address.startsWith("0x0000000000")?`<a class="copy" target="_blank" href="${explorer}/address/${t.pool.address}">Pool ↗</a>`:""}`}
+      `<a class="copy" target="_blank" href="${esc(explorer)}/token/${esc(t.meta.address)}">Explorer ↗</a>
+       ${t.pool&&t.pool.address&&!t.pool.address.startsWith("0x0000000000")?`<a class="copy" target="_blank" href="${esc(explorer)}/address/${esc(t.pool.address)}">Pool ↗</a>`:""}`}
     </div>`;
   $("drawer").classList.add("open");$("overlay").classList.add("open");
 }
 function closeDrawer(){$("drawer").classList.remove("open");$("overlay").classList.remove("open");}
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDrawer();});
+document.addEventListener("click",e=>{
+  const btn=e.target.closest("[data-copy]");
+  if(btn){navigator.clipboard.writeText(btn.dataset.copy).catch(()=>{});}
+});
 
 /* ---------- check any address ---------- */
 async function checkAddress(addr){
   addr=(addr||"").trim();
   if(!/^0x[0-9a-fA-F]{40}$/.test(addr)){toast("Enter a valid 0x… address","YELLOW");return;}
   if(demoMode){toast("Demo mode: start the server for live checks","YELLOW");return;}
-  toast("Scanning "+addr.slice(0,10)+"…","GREEN");
+  toast("Scanning "+esc(addr.slice(0,10))+"…","GREEN");
   try{
-    const r=await fetch("/api/check/"+addr).then(x=>x.json());
+    const r=await fetch("/api/check/"+encodeURIComponent(addr)).then(x=>x.json());
     if(r.token){openDrawer(r.token);}
     else if(r.report){openDrawer({meta:r.meta,safety:r.report,quote:"OTHER",priceQuote:null,pool:{address:"0x0"},momentum:null},r.note);}
-    else toast(r.error||"Check failed","RED");
+    else toast(esc(r.error||"Check failed"),"RED");
   }catch(e){toast("Check failed","RED");}
 }
 $("checkbtn").addEventListener("click",()=>checkAddress($("checkaddr").value));
@@ -623,7 +627,7 @@ $("checkaddr").addEventListener("keydown",e=>{if(e.key==="Enter")checkAddress($(
 function toast(text,verdict){
   const el=document.createElement("div");
   el.className="toast "+(verdict||"");
-  el.innerHTML=text;
+  el.textContent=text;
   $("toasts").appendChild(el);
   setTimeout(()=>el.remove(),6000);
 }
@@ -704,7 +708,7 @@ try{
   es.addEventListener("hello",()=>{sseOk=true;});
   es.addEventListener("token",e=>{
     const d=JSON.parse(e.data);
-    toast(`New launch: <b>${esc(d.symbol)}</b> — ${d.verdict} (${d.score}/100)`,d.verdict);
+    toast(`New launch: ${d.symbol} — ${d.verdict} (${d.score}/100)`,d.verdict);
     if(notifOn&&(d.verdict==="SCAM"||d.verdict==="GREEN")){
       try{new Notification("HoodScan: "+d.symbol,{body:d.verdict+" · score "+d.score+"/100"});}catch(_){}
     }
@@ -723,9 +727,9 @@ async function loadPricing(){
     PRICING=await fetch("/api/pricing").then(r=>r.json());
     const p=PRICING.products;
     if(p){
-      $("proPrice").innerHTML=`${p.pro.usdg} <small>USDG</small>`;
-      $("boostPrice").innerHTML=`${p.boost.usdg} <small>USDG</small>`;
-      $("promotedPrice").innerHTML=`${p.promoted.usdg} <small>USDG</small>`;
+      $("proPrice").textContent=p.pro.usdg+" USDG";
+      $("boostPrice").textContent=p.boost.usdg+" USDG";
+      $("promotedPrice").textContent=p.promoted.usdg+" USDG";
     }
   }catch(_){}
 }
@@ -743,22 +747,24 @@ function openPay(product){
   const needToken=(product==="boost"||product==="promoted");
   $("paycard").innerHTML=`
     <button class="dclose" onclick="closePay()">✕</button>
-    <h3>${product==="pro"?"HoodScan PRO":product==="boost"?"Boost your token":"Promote your token"}</h3>
-    <div class="muted">Pay on Robinhood Chain · ${PRICING?PRICING.network:"chain 4663"}</div>
+    <h3>${esc(product==="pro"?"HoodScan PRO":product==="boost"?"Boost your token":"Promote your token")}</h3>
+    <div class="muted">Pay on Robinhood Chain · ${esc(PRICING?PRICING.network:"chain 4663")}</div>
     <div class="segbtns">
-      <div class="seg on" data-cur="USDG" onclick="setCur('USDG','${product}')">USDG</div>
-      <div class="seg" data-cur="WETH" onclick="setCur('WETH','${product}')">WETH</div>
+      <div class="seg on" data-cur="USDG">USDG</div>
+      <div class="seg" data-cur="WETH">WETH</div>
     </div>
-    ${needToken?`<input class="payin" id="payToken" placeholder="Token address to ${product} — 0x…" spellcheck="false">`:""}
+    ${needToken?`<input class="payin" id="payToken" placeholder="Token address to ${esc(product)} — 0x…" spellcheck="false">`:""}
     ${product==="boost"?`
       <input class="payin" id="pf_site" placeholder="Website (optional)">
       <input class="payin" id="pf_tg" placeholder="Telegram (optional)">
       <input class="payin" id="pf_x" placeholder="X / Twitter (optional)">`:""}
-    <div class="payamount" id="payLabel">${priceLabel(product)}</div>
-    <div class="muted">${product==="pro"?PRICING?.products?.pro.days+" days · unlimited checks + API key":product==="boost"?"30 days · verified profile + highlight":"24 hours · pinned to top"}</div>
-    <button class="cta" style="width:100%;margin-top:16px" id="createOrder" onclick="createOrder('${product}')">Create payment</button>
+    <div class="payamount" id="payLabel">${esc(priceLabel(product))}</div>
+    <div class="muted">${esc(product==="pro"?PRICING?.products?.pro.days+" days · unlimited checks + API key":product==="boost"?"30 days · verified profile + highlight":"24 hours · pinned to top")}</div>
+    <button class="cta" style="width:100%;margin-top:16px" id="createOrder">Create payment</button>
     <div class="muted" style="margin-top:10px;font-size:11.5px">You'll get an exact amount to send from any wallet. The amount is unique and confirms your order automatically — no signup, no card.</div>`;
   $("payoverlay").classList.add("open");
+  $("createOrder").addEventListener("click",()=>createOrder(product));
+  document.querySelectorAll(".seg").forEach(s=>s.addEventListener("click",()=>setCur(s.dataset.cur,product)));
 }
 function setCur(c,product){
   payCur=c;
@@ -779,7 +785,7 @@ async function createOrder(product){
   $("createOrder").textContent="Creating…";
   try{
     const r=await fetch("/api/orders",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}).then(x=>x.json());
-    if(r.error){toast(r.error,"RED");$("createOrder").textContent="Create payment";return;}
+    if(r.error){toast(esc(r.error),"RED");$("createOrder").textContent="Create payment";return;}
     showInvoice(r.order);
   }catch(e){toast("Could not create order","RED");$("createOrder").textContent="Create payment";}
 }
@@ -787,26 +793,36 @@ function showInvoice(o){
   $("paycard").innerHTML=`
     <button class="dclose" onclick="closePay()">✕</button>
     <h3>Send exactly this amount</h3>
-    <div class="muted">On Robinhood Chain (id ${PRICING?PRICING.network:"4663"}) — from any wallet.</div>
-    <div class="payamount">${o.amountHuman} ${o.currency}</div>
-    <div class="payfield"><span>${o.payTo}</span><button class="copy" onclick="navigator.clipboard.writeText('${o.payTo}');toast('Address copied','GREEN')">Copy</button></div>
-    <div class="payfield"><span>Amount: ${o.amountHuman} ${o.currency}</span><button class="copy" onclick="navigator.clipboard.writeText('${o.amountHuman}');toast('Amount copied','GREEN')">Copy</button></div>
+    <div class="muted">On Robinhood Chain (id ${PRICING?esc(PRICING.network):"4663"}) — from any wallet.</div>
+    <div class="payamount">${esc(o.amountHuman)} ${esc(o.currency)}</div>
+    <div class="payfield"><span>${esc(o.payTo)}</span><button class="copy" data-copy="${esc(o.payTo)}">Copy</button></div>
+    <div class="payfield"><span>Amount: ${esc(o.amountHuman)} ${esc(o.currency)}</span><button class="copy" data-copy="${esc(o.amountHuman)}">Copy</button></div>
     <div class="paystatus" id="payStatus"><span class="spin"></span>Waiting for payment…</div>
-    <div class="muted" style="margin-top:10px;font-size:11.5px">Order <code>${o.id}</code> · valid 24h. The exact amount is your order id — send the exact value or it won't match. This window updates automatically.</div>`;
+    <div class="muted" style="margin-top:10px;font-size:11.5px">Order <code>${esc(o.id)}</code> · valid 24h. The exact amount is your order id — send the exact value or it won't match. This window updates automatically.</div>`;
   pollOrder(o.id);
 }
 function pollOrder(id){
   if(payPoll)clearInterval(payPoll);
   payPoll=setInterval(async()=>{
     try{
-      const r=await fetch("/api/orders/"+id).then(x=>x.json());
+      const r=await fetch("/api/orders/"+encodeURIComponent(id)).then(x=>x.json());
       const o=r.order;
       if(o&&o.status==="paid"){
         clearInterval(payPoll);payPoll=null;
         const st=$("payStatus");
         st.className="paystatus paid";
-        st.innerHTML="✅ Payment confirmed!"+(o.apiKey?`<div style='margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all'>API key: ${o.apiKey}</div><div class='muted' style='margin-top:4px'>Save it — send as header <code>X-API-Key</code>.</div>`:"<div class='muted' style='margin-top:6px'>Your placement is live.</div>");
-        toast("Payment confirmed 🎉","GREEN");
+        let msg="✅ Payment confirmed!";
+        if(o.apiKey){
+          msg+=`<div style='margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all'>API key: <span id='apikeydisplay'></span></div><div class='muted' style='margin-top:4px'>Save it — send as header <code>X-API-Key</code>.</div>`;
+        } else {
+          msg+="<div class='muted' style='margin-top:6px'>Your placement is live.</div>";
+        }
+        st.innerHTML=msg;
+        if(o.apiKey){
+          const el=document.getElementById("apikeydisplay");
+          if(el)el.textContent=o.apiKey;
+        }
+        toast("Payment confirmed","GREEN");
       }else if(o&&o.status==="expired"){
         clearInterval(payPoll);payPoll=null;
         $("payStatus").textContent="Order expired — reopen to get a fresh amount.";
@@ -820,7 +836,7 @@ $("payoverlay").addEventListener("click",e=>{if(e.target.id==="payoverlay")close
 
 /* ---------- deep link ?t=0x… ---------- */
 const deep=new URLSearchParams(location.search).get("t");
-if(deep)setTimeout(()=>checkAddress(deep),800);
+if(deep&&/^0x[0-9a-fA-F]{40}$/.test(deep))setTimeout(()=>checkAddress(deep),800);
 </script>
 </body>
 </html>
